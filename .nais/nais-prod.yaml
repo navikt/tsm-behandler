@@ -48,6 +48,7 @@ spec:
         - application: syk-inn
         - application: zara
         - application: regulus-maximus
+        - application: tsm-papirmottak
     outbound:
       rules:
         - application: logging
