@@ -50,27 +50,36 @@ fun Application.registerBehandlerRoutes() {
             register(ContentType.Application.Json, JacksonConverter(behandlerObjectMapper))
         }
         entraBoth {
-            post("api/behandler/search") {
-                val query = call.receive<BehandlerQuery>()
-                when (val user = call.onBehalfOfUserMaybe()) {
-                    null -> {}
-                    else -> log.info("behalf-of-user for user ${user.email}")
+            route("/api/behandler") {
+                // TODO: bedre navn på path
+                get("/:hpr/sykmeldingsrett") {
+                    val hpr = call.request.pathVariables["hpr"] ?: return@get call.respond(HttpStatusCode.BadRequest)
+                    val sykmeldingsrett =
+                        behandlerService.sykmeldingsrett(hpr) ?: return@get call.respond(HttpStatusCode.NotFound)
+                    call.respond(sykmeldingsrett)
                 }
-                val behandler: TsmBehandler? =
-                    when (query) {
-                        is BehandlerQuery.FnrQuery -> {
-                            behandlerService.getBehandlerByFnr(query.id)
-                        }
-                        is BehandlerQuery.HprQuery -> {
-                            behandlerService.getBehandlerByHpr(query.id)
-                        }
+                post("/search") {
+                    val query = call.receive<BehandlerQuery>()
+                    when (val user = call.onBehalfOfUserMaybe()) {
+                        null -> {}
+                        else -> log.info("behalf-of-user for user ${user.email}")
                     }
+                    val behandler: TsmBehandler? =
+                        when (query) {
+                            is BehandlerQuery.FnrQuery -> {
+                                behandlerService.getBehandlerByFnr(query.id)
+                            }
+                            is BehandlerQuery.HprQuery -> {
+                                behandlerService.getBehandlerByHpr(query.id)
+                            }
+                        }
 
-                if (behandler == null) {
-                    log.warn("Behandler not found")
-                    call.respond(HttpStatusCode.NotFound)
-                } else {
-                    call.respond(behandler)
+                    if (behandler == null) {
+                        log.warn("Behandler not found")
+                        call.respond(HttpStatusCode.NotFound)
+                    } else {
+                        call.respond(behandler)
+                    }
                 }
             }
         }
