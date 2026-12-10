@@ -5,6 +5,8 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 private val GODKJENNING_SUSPENSJONS_VERDIER = setOf("1", "5", "8")
+private val GODKJENNING_SUSPENSJONS_VERDIER_NAV = setOf("5", "8")
+private val GODKJENNING_SUSPENSJONS_VERDIER_HELSE = setOf("1")
 
 data class Behandler(
     val person: Person,
@@ -103,4 +105,21 @@ fun Behandler.isSuspendert(date: LocalDate = LocalDate.now(ZoneId.of("Europe/Osl
         .any {
             date in it.periode.fra..(it.periode.til ?: date)
         }
+}
+
+fun Behandler.isSuspendertNav(date: LocalDate = LocalDate.now(ZoneId.of("Europe/Oslo"))): Boolean {
+    return administrativeReaksjoner
+        .filter { GODKJENNING_SUSPENSJONS_VERDIER_NAV.contains(it.type.verdi) }
+        .any {
+            date in it.periode.fra..(it.periode.til ?: date)
+        }
+}
+
+fun Behandler.isSuspendertHelse(date: LocalDate = LocalDate.now(ZoneId.of("Europe/Oslo"))): Boolean {
+    return  godkjenninger.any  {
+        administrativeReaksjoner.filter { GODKJENNING_SUSPENSJONS_VERDIER_HELSE.contains(it.type.verdi) }
+            .any {
+                date in it.periode.fra..(it.periode.til ?: date)
+            }
+    }
 }
