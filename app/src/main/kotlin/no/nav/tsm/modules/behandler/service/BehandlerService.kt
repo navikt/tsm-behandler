@@ -2,20 +2,20 @@ package no.nav.tsm.modules.behandler.service
 
 import no.nav.tsm.ktor.logger
 import no.nav.tsm.modules.behandler.BehandlerRepo
-import no.nav.tsm.modules.behandler.api.models.Autorisasjon
-import no.nav.tsm.modules.behandler.api.models.Grunn
+import no.nav.tsm.modules.behandler.api.models.Suspenderingsgrunn
+import no.nav.tsm.modules.behandler.api.models.SykmeldendeHelsepersonellKategori
 import no.nav.tsm.modules.behandler.api.models.TsmBehandler
 import no.nav.tsm.modules.behandler.api.models.TsmBehandlerKode
 import no.nav.tsm.modules.behandler.api.models.TsmBehandlerTilleggskompetanse
 import no.nav.tsm.modules.behandler.api.models.TsmGodkjenning
 import no.nav.tsm.modules.behandler.api.models.TsmPeriode
-import no.nav.tsm.modules.behandler.api.models.TsmSykmeldingsrett
+import no.nav.tsm.modules.behandler.api.models.TsmSykmeldingsrettResponse
 import no.nav.tsm.modules.behandler.hpr.HprClient
 import no.nav.tsm.modules.behandler.models.Behandler
+import no.nav.tsm.modules.behandler.models.getSuspensjoner
 import no.nav.tsm.modules.behandler.models.isActive
+import no.nav.tsm.modules.behandler.models.isActiveAndNotSuspended
 import no.nav.tsm.modules.behandler.models.isSuspendert
-import no.nav.tsm.modules.behandler.models.isSuspendertHelse
-import no.nav.tsm.modules.behandler.models.isSuspendertNav
 import no.nav.tsm.modules.behandler.models.toNavn
 
 class BehandlerService(private val behandlerRepo: BehandlerRepo, private val hprClient: HprClient) {
@@ -59,7 +59,7 @@ class BehandlerService(private val behandlerRepo: BehandlerRepo, private val hpr
             navn = person.toNavn(),
             godkjenning =
                 godkjenninger
-                    .filter { it.isActive() }
+                    .filter { it.isActiveAndNotSuspended() }
                     .map {
                         TsmGodkjenning(
                             autorisasjon =
@@ -98,24 +98,38 @@ class BehandlerService(private val behandlerRepo: BehandlerRepo, private val hpr
         )
     }
 
-    suspend fun sykmeldingsrett(hprNummer: String): TsmSykmeldingsrett? {
+    suspend fun sykmeldingsrett(hprNummer: String): TsmSykmeldingsrettResponse? {
         // TODO: hvis ikke finnes, hent fra hprClient
         val behandler = behandlerRepo.getBehandlerByHpr(hprNummer) ?: return null
+        val allHprKategorier: List<String> =
+            behandler.godkjenninger.filter { it.periode.isActive() }.map { it.helsepersonellkategori.verdi }
+        val godkjente = SykmeldendeHelsepersonellKategori.entries.map { it.name }
 
-        if (behandler.isSuspendertNav()) {
-            return TsmSykmeldingsrett.HarIkkeSykmeldingsRett(
-                autorisasjon = behandler.godkjenninger.first().helsepersonellkategori.verdi,
-                grunn = Grunn.SUSPENDERT_NAV,
+        val relevantKategorier: List<SykmeldendeHelsepersonellKategori> =
+            allHprKategorier
+                .filter { kategori -> kategori in godkjente }
+                .map { SykmeldendeHelsepersonellKategori.valueOf(it) }
+
+        if (relevantKategorier.isEmpty()) {
+            return TsmSykmeldingsrettResponse.HarIkkeSykmeldingsrett(
+                helsepersonellkategori = allHprKategorier,
             )
         }
-        if (behandler.isSuspendertHelse()) {
-            return TsmSykmeldingsrett.HarIkkeSykmeldingsRett(
-                autorisasjon = behandler.godkjenninger.first().helsepersonellkategori.verdi,
-                grunn = Grunn.SUSPENDERT_HELSE,
+
+        behandler.getSuspensjoner()?.let { type ->
+            return TsmSykmeldingsrettResponse.Suspendert(
+                helsepersonellkategori = relevantKategorier,
+                grunn =
+                    type.map {
+                        Suspenderingsgrunn(
+                            kode = it.verdi,
+                            tekst = it.navn,
+                            system = "2.16.578.1.12.4.1.1.${it.kodeverk.id}",
+                        )
+                    },
             )
         }
-        return TsmSykmeldingsrett.HarSykmeldingsRett(
-            autorisasjon = Autorisasjon.valueOf(behandler.godkjenninger.first().helsepersonellkategori.verdi),
-        )
+
+        return TsmSykmeldingsrettResponse.HarSykmeldingsrett(helsepersonellkategori = relevantKategorier)
     }
 }
