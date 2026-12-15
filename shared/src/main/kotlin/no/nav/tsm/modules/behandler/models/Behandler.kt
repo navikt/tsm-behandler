@@ -5,8 +5,6 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 private val GODKJENNING_SUSPENSJONS_VERDIER = setOf("1", "5", "8")
-private val GODKJENNING_SUSPENSJONS_VERDIER_NAV = setOf("5", "8")
-private val GODKJENNING_SUSPENSJONS_VERDIER_HELSE = setOf("1")
 
 data class Behandler(
     val person: Person,
@@ -86,11 +84,11 @@ data class Kodeverk(
     val navn: String,
 )
 
-private fun Periode.isActive(date: LocalDate = LocalDate.now(ZoneId.of("Europe/Oslo"))): Boolean {
+fun Periode.isActive(date: LocalDate = LocalDate.now(ZoneId.of("Europe/Oslo"))): Boolean {
     return date in fra..(til ?: date)
 }
 
-fun Godkjenning.isActive(): Boolean {
+fun Godkjenning.isActiveAndNotSuspended(): Boolean {
     val active = this.periode.isActive()
     val suspendert =
         this.administrativeReaksjoner.any {
@@ -107,19 +105,13 @@ fun Behandler.isSuspendert(date: LocalDate = LocalDate.now(ZoneId.of("Europe/Osl
         }
 }
 
-fun Behandler.isSuspendertNav(date: LocalDate = LocalDate.now(ZoneId.of("Europe/Oslo"))): Boolean {
-    return administrativeReaksjoner
-        .filter { GODKJENNING_SUSPENSJONS_VERDIER_NAV.contains(it.type.verdi) }
-        .any {
-            date in it.periode.fra..(it.periode.til ?: date)
-        }
+fun Behandler.getSuspensjoner(date: LocalDate = LocalDate.now(ZoneId.of("Europe/Oslo"))): List<Type>? {
+    val all = administrativeReaksjoner + godkjenninger.flatMap { it.administrativeReaksjoner }
+    return all
+        .filter { GODKJENNING_SUSPENSJONS_VERDIER.contains(it.type.verdi) }
+        .filter { date in it.periode.fra..(it.periode.til ?: date) }
+        .map { it.type }
+        .ifEmpty { null }
 }
 
-fun Behandler.isSuspendertHelse(date: LocalDate = LocalDate.now(ZoneId.of("Europe/Oslo"))): Boolean {
-    return  godkjenninger.any  {
-        administrativeReaksjoner.filter { GODKJENNING_SUSPENSJONS_VERDIER_HELSE.contains(it.type.verdi) }
-            .any {
-                date in it.periode.fra..(it.periode.til ?: date)
-            }
-    }
-}
+
