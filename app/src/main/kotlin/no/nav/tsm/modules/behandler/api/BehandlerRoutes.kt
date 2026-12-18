@@ -51,8 +51,8 @@ fun Application.registerBehandlerRoutes() {
         }
         entraBoth {
             route("/api/behandler") {
-                // TODO: bedre navn på path
                 get("/:hpr/sykmeldingsrett") {
+                    log.info("Henter sykmeldingsrett")
                     val hpr = call.request.pathVariables["hpr"] ?: return@get call.respond(HttpStatusCode.BadRequest)
                     val sykmeldingsrett =
                         behandlerService.sykmeldingsrett(hpr) ?: return@get call.respond(HttpStatusCode.NotFound)
