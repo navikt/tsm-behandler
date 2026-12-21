@@ -4,7 +4,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-private val GODKJENNING_SUSPENSJONS_VERDIER = setOf("1", "5", "8")
+private val GODKJENNING_SUSPENSJONS_VERDIER = setOf("1", "5", "6", "7", "8")
 
 data class Behandler(
     val person: Person,
